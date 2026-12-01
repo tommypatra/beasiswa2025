@@ -6,7 +6,7 @@
     <title>Import Penerima Beasiswa</title>
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <link rel="shortcut icon" type="image/png" href="{{ asset('images/logo.png') }}" />
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
     <link href="{{ asset('js/sweetalert2/dist/sweetalert2.min.css') }}" rel="stylesheet">
     <style>
         #loadingProgress {
@@ -20,7 +20,7 @@
             font-weight: bold;
             font-size: 14px;
             z-index: 9999;
-            display: none; 
+            display: none;
             box-shadow: 0 2px 6px rgba(0,0,0,0.3);
             transition: opacity 0.3s ease;
         }
@@ -168,13 +168,13 @@
                 }
             });
         }
-        
+
         initPage();
 
         $("#cek-semua").on("change", function() {
             $(".cek-baris").prop("checked", $(this).prop("checked"));
         });
-        
+
         async function initPage() {
             await loadSK();
             await loadBeasiswa();
@@ -197,7 +197,7 @@
                             text: '('+item.tahun+') '+item.jenis_beasiswa.nama + ' - ' + item.nama
                         })
                     );
-                });                
+                });
             }
         }
 
@@ -229,7 +229,7 @@
                     const response = await fetch(url, {
                         method: 'GET',
                         headers: {
-                            'Authorization': `Bearer ${access_token}`, 
+                            'Authorization': `Bearer ${access_token}`,
                             'Content-Type': 'application/json'
                         }
                     });
@@ -274,8 +274,8 @@
                     // if(dt.is_terdata_sk){
                     //     checkbox=``;
                     //     sudah_terdata=`Sudah terdata dalam SK ini`;
-                    // } 
-                
+                    // }
+
 
                     const row = `<tr>
                                     <td>${checkbox}</td>
@@ -290,8 +290,8 @@
                                     <td>${sudah_terdata}</td>
                                 </tr>`;
                     dataList.append(row);
-                });  
-            }                      
+                });
+            }
         }
 
         $('#btn-import-seleksi').click(async function(){
@@ -329,14 +329,14 @@
                     $(row).find("input.cek-baris").attr("data-buku_rekening_id","");
                     $(row).find("input.cek-baris").attr("data-penerima_id");
 
-                    
+
                     if(result.status){
                         const dataWeb = result.data;
-                        const penerima = dataWeb.penerima.length>0 ? dataWeb.penerima[0]:null; 
+                        const penerima = dataWeb.penerima.length>0 ? dataWeb.penerima[0]:null;
                         const penerima_id = penerima?.id ?? null;
                         const cek_sk_penerima_id = penerima?.sk_penerima_id ?? null;
 
-                        const buku_rekening = dataWeb.buku_rekening.length>0 ? dataWeb.buku_rekening[0]:null;        
+                        const buku_rekening = dataWeb.buku_rekening.length>0 ? dataWeb.buku_rekening[0]:null;
                         const rekening = (buku_rekening)?`${buku_rekening.bank} ${buku_rekening.nomor} ${buku_rekening.nama_pemilik}`:``;
                         const buku_rekening_id = (buku_rekening)?buku_rekening.id:``;
 
@@ -349,7 +349,7 @@
                         $(row).find("td:eq(2)").text(`${dataWeb.name}`);
                         $(row).find("td:eq(3)").html(`<input type="text" class="form-control nim" style="width:180px;" value="${dataWeb.nim}">
                                                         <div>${dataWeb.program_studi}</div>`);
-                        
+
                         if(cek_sk_penerima_id!=sk_penerima_id){
                             $(row).find("input.cek-baris").attr("data-user_id",dataWeb.user_id);
                             $(row).find("td:eq(5)").text(`data valid nim ${dataWeb.nim} / ${dataWeb.name} / ${dataWeb.program_studi} dari ioss`);
@@ -365,8 +365,9 @@
                             }
                         }
                     }else{
-                        const responseSIA = await fetch(`https://sia.iainkendari.ac.id/api/kkn/cariNim?iddata=${nim}`);
+                        const responseSIA = await fetch(`https://api.sevimaplatform.com/siakadcloud/v1/mahasiswa?f-nim=${nim}`);
                         const resultSIA = await responseSIA.json();
+                        console.log(resultSIA);
                         if(resultSIA.status){
                             const dataSIA=resultSIA.data;
                             $(row).find("input.cek-baris").attr("data-mahasiswa", JSON.stringify(dataSIA));
@@ -381,7 +382,7 @@
                         }else{
                             $(row).find("td:eq(5)").text(`data baru dari Import Excle`);
                             $(row).find("td:last").text("ready");
-                        }                    
+                        }
                     }
                 } catch (err) {
                     console.error("Error cek NIM:", nim, err);
@@ -489,7 +490,7 @@
                         "Authorization": "Bearer " + access_token
                     },
                     body: JSON.stringify({
-                        name:mahasiswa.nama, 
+                        name:mahasiswa.nama,
                         no_hp:mahasiswa.hp,
                         nim:mahasiswa.nim,
                         idprodi:mahasiswa.idprodi,
@@ -565,7 +566,7 @@
 
                     // Abaikan baris yang tidak ada data
                     if (!nama && !nim) return;
-                    
+
                     const mahasiswa = {
                         iddata: null,
                         idbayar: null,
@@ -588,11 +589,11 @@
                     const tr = $(`
                         <tr>
                             <td class="text-center">
-                                <input 
-                                    type="checkbox" 
-                                    class="cek-baris" 
-                                    data-user_id="" 
-                                    data-buku_rekening_id="" 
+                                <input
+                                    type="checkbox"
+                                    class="cek-baris"
+                                    data-user_id=""
+                                    data-buku_rekening_id=""
                                     data-penerima_id=""
                                 >
                             </td>
@@ -608,7 +609,7 @@
                         </tr>
                     `);
 
-                    tr.find('.cek-baris').attr('data-mahasiswa', mahasiswaJson);                    
+                    tr.find('.cek-baris').attr('data-mahasiswa', mahasiswaJson);
                     $('#data-list').append(tr);
                 });
 
