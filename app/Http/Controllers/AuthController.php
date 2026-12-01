@@ -198,7 +198,7 @@ class AuthController extends Controller
             DB::beginTransaction();
             $tmp_email = ($request->nim) ? $request->nim : $request->nip;
 
-            $email = ($request->email != '') ? $request->email : $tmp_email . '@iainkendari.ac.id';
+            $email = ($request->email != '') ? $request->email : $tmp_email . '@uinkendari.ac.id';
             // $nim = $request->nim . '@iainkendari.ac.id';
             if (!$email) {
                 throw new \Exception("Gagal, Email pada akun anda di SIA wajib terisi");
@@ -212,7 +212,7 @@ class AuthController extends Controller
                         });
                         // ->orWhere('email', $email);
                     })
-                    ->first();            
+                    ->first();
             }else {
                 $user = User::with(['identitas', 'pegawai'])
                     ->where(function ($q) use ($request, $email) {
@@ -223,7 +223,7 @@ class AuthController extends Controller
                     })
                     ->first();
                 }
-                
+
 
             // dd($user->id);
             if (!$user) {
@@ -357,17 +357,17 @@ class AuthController extends Controller
                         'password' => $request->password,
                         'status'   => $request->status,
                     ]
-                );                
+                );
 
             if (!$response->json('status')) {
                 return response()->json(
                     $response->json(),
                     $response->status()
                 );
-            }            
+            }
             $request->merge($response->json('data'));
 
-            return $this->cekDataAkunApi($request);    
+            return $this->cekDataAkunApi($request);
 
 
         } catch (\Throwable $e) {
