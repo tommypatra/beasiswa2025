@@ -364,26 +364,27 @@
                                 $(row).find("input.cek-baris").remove();
                             }
                         }
-                    }else{
-                        const responseSIA = await fetch(`https://api.sevimaplatform.com/siakadcloud/v1/mahasiswa?f-nim=${nim}`);
-                        const resultSIA = await responseSIA.json();
-                        console.log(resultSIA);
-                        if(resultSIA.status){
-                            const dataSIA=resultSIA.data;
-                            $(row).find("input.cek-baris").attr("data-mahasiswa", JSON.stringify(dataSIA));
-                            $(row).find("td:eq(2)").text(`${dataSIA.nama}`);
-                            $(row).find("td:eq(3)").html(`
-                                <input type="text" class="form-control nim" style="width:180px;" value="${nim}">
-                                ${loadProdiHtml(dataSIA.prodi,'300px')}
-                            `);
-                            // $(row).find("td:eq(4)").text(`${dataSIA.prodi}`);
-                            $(row).find("td:eq(5)").text(`data baru nim ${dataSIA.nim} / ${dataSIA.nama} / ${dataSIA.prodi} dari SIA`);
-                            $(row).find("td:last").text("ready");
-                        }else{
-                            $(row).find("td:eq(5)").text(`data baru dari Import Excle`);
-                            $(row).find("td:last").text("ready");
-                        }
                     }
+                    // else{
+                    //     const responseSIAKAD = await fetch(`${base_url}/api/cek-nim-siakad?nim=${nim}`);
+                    //     const resultSIAKAD = await responseSIA.json();
+                    //     // console.log(resultSIAKAD);
+                    //     if(resultSIAKAD.status){
+                    //         const dataSIAKAD=resultSIAKAD.data;
+                    //         $(row).find("input.cek-baris").attr("data-mahasiswa", JSON.stringify(dataSIAKAD));
+                    //         $(row).find("td:eq(2)").text(`${dataSIAKAD.nama}`);
+                    //         $(row).find("td:eq(3)").html(`
+                    //             <input type="text" class="form-control nim" style="width:180px;" value="${nim}">
+                    //             ${loadProdiHtml(dataSIAKAD.program_studi,'300px')}
+                    //         `);
+                    //         // $(row).find("td:eq(4)").text(`${dataSIA.prodi}`);
+                    //         $(row).find("td:eq(5)").text(`data baru nim ${dataSIAKAD.nim} / ${dataSIAKAD.nama} / ${dataSIAKAD.program_studi} dari SIAKAD`);
+                    //         $(row).find("td:last").text("ready");
+                    //     }else{
+                    //         $(row).find("td:eq(5)").text(`data baru dari Import Excle`);
+                    //         $(row).find("td:last").text("ready");
+                    //     }
+                    // }
                 } catch (err) {
                     console.error("Error cek NIM:", nim, err);
                     $(row).find("td:last").text("Gagal cek");

@@ -52,6 +52,7 @@ use App\Http\Controllers\PredikatController;
 use App\Http\Controllers\ProgramStudiController;
 use App\Http\Controllers\ReferensiPilihanController;
 use App\Http\Controllers\RoleController;
+use App\Http\Controllers\SiakadController;
 use App\Http\Controllers\RuanganController;
 use App\Http\Controllers\RuanganUjianController;
 use App\Http\Controllers\RumahController;
@@ -98,6 +99,7 @@ Route::get('data-kabupaten', [WilayahKabupatenController::class, 'index']);
 Route::get('data-desa', [WilayahDesaController::class, 'index']);
 Route::get('cek-email', [PenggunaController::class, 'cekEmail']);
 Route::get('cek-nim', [MahasiswaController::class, 'cekNim']);
+Route::get('cek-nim-siakad', [SiakadController::class, 'cekNimMahasiswa']);
 Route::post('simpan-pendaftaran-mahasiswa', [MahasiswaController::class, 'simpanPendaftaranMahasiswa']);
 
 Route::post('cari-beasiswa-mahasiswa', [BeasiswaController::class, 'cariBeasiswaMahasiswa']);

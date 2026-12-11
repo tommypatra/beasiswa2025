@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\DB;
 // use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Http\Request;
 
 if (!function_exists('daftarAkses')) {
     function daftarAkses($user_id)
@@ -33,6 +34,28 @@ if (!function_exists('daftarAkses')) {
             $listAkses[] = ['user_role_id' => $dt->id, 'user_id' => $dt->user_id, 'role' => $dt->role->nama, 'role_id' => $dt->role_id];
         }
         return json_decode(json_encode($listAkses));
+    }
+}
+
+if (!function_exists('mahasiswaByNim')) {
+
+    function mahasiswaByNim(Request $request, string $nim)
+    {
+        return Mahasiswa::with([
+            'programstudi.fakultas',
+            'user',
+            'user.identitas',
+            'user.penerima' => function ($q) use ($request) {
+                $q->with(['bukuRekening']);
+
+                if ($request->filled('sk_penerima_id')) {
+                    $q->where('sk_penerima_id', $request->sk_penerima_id);
+                }
+            },
+            'user.bukuRekening' => function ($q) {
+                $q->where('is_aktif', 1);
+            }
+        ])->where('nim', $nim);
     }
 }
 

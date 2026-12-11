@@ -8,18 +8,26 @@ use App\Models\OrangTua;
 use App\Models\UserRole;
 use App\Models\Identitas;
 use App\Models\Mahasiswa;
+use App\Models\ProgramStudi;
 use Illuminate\Http\Request;
 use App\Models\PendidikanAkhir;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use App\Http\Controllers\Controller;
 // use Illuminate\Support\Facades\Redis;
+use App\Services\SevimaService;
 use App\Http\Requests\MahasiswaRequest;
 use Illuminate\Support\Facades\Storage;
 use App\Http\Resources\MahasiswaResource;
 use App\Http\Requests\PendaftaranMahasiswaRequest;
-
+use RuntimeException;
 class MahasiswaController extends Controller
 {
+    public function __construct(protected SevimaService $sevima)
+    {
+    }
+
     /**
      * Display a listing of the resource.
      */
@@ -232,43 +240,222 @@ class MahasiswaController extends Controller
         }
     }
 
+    private function sinkronMahasiswaScan(array $data): Mahasiswa
+    {
+        return DB::transaction(function () use ($data) {
+
+            $nim = trim($data['nim'] ?? '');
+            $nama = trim($data['nama'] ?? '');
+            $email = strtolower(trim($data['email'] ?? ''));
+
+            // 1. Validasi data SIAKAD
+            if (
+                !$nim ||
+                !$nama ||
+                !$email ||
+                !filter_var($email, FILTER_VALIDATE_EMAIL) ||
+                empty($data['id_program_studi'])
+            ) {
+                throw new RuntimeException(
+                    'Data mahasiswa SIAKAD tidak lengkap atau tidak valid.'
+                );
+            }
+
+            // 2. Cek mahasiswa di IOSS
+            $mahasiswa = Mahasiswa::where('nim', $nim)
+                ->lockForUpdate()
+                ->first();
+
+            // Jika sudah memiliki user, tidak perlu sinkronisasi ulang
+            if ($mahasiswa && $mahasiswa->user_id) {
+                return $mahasiswa;
+            }
+
+            // 3. Cocokkan program studi SIAKAD dengan IOSS
+            $prodi = ProgramStudi::where(
+                'sevima_prodi_id',
+                $data['id_program_studi']
+            )->first();
+
+            if (!$prodi) {
+                throw new RuntimeException(
+                    'Program studi mahasiswa belum terdaftar di IOSS.'
+                );
+            }
+
+            // 4. Cari atau buat USER terlebih dahulu
+            $user = User::firstOrCreate(
+                ['email' => $email],
+                [
+                    'name' => $nama,
+                    'password' => Hash::make(Str::random(64)),
+                ]
+            );
+
+            // 5. Buat identitas jika belum tersedia
+            Identitas::firstOrCreate(
+                ['user_id' => $user->id],
+                [
+                    'tempat_lahir' => null,
+                    'inisial' => null,
+                    'tanggal_lahir' => null,
+                    'jenis_kelamin' => null,
+                    'no_hp' => null,
+                    'foto' => 'images/user-avatar.png',
+                    'alamat' => null,
+                    'desa' => null,
+                    'kecamatan' => null,
+                    'kabupaten' => null,
+                    'provinsi' => null,
+                    'wilayah_desa_id' => null,
+                ]
+            );
+
+            // 6. Siapkan data mahasiswa
+            $tahunMasuk = !empty($data['id_periode'])
+                ? (int) substr($data['id_periode'], 0, 4)
+                : null;
+
+            if ($mahasiswa) {
+
+                // Mahasiswa sudah ada tetapi belum memiliki user
+                $mahasiswa->update([
+                    'user_id' => $user->id,
+                    'program_studi_id' => $prodi->id,
+                    'tahun_masuk' => $mahasiswa->tahun_masuk
+                        ?: $tahunMasuk,
+                    'kartu_mahasiswa' => $mahasiswa->kartu_mahasiswa
+                        ?: 'images/kartumhs.png',
+                ]);
+
+            } else {
+
+                // Mahasiswa benar-benar belum ada
+                $mahasiswa = Mahasiswa::create([
+                    'nim' => $nim,
+                    'user_id' => $user->id,
+                    'program_studi_id' => $prodi->id,
+                    'kartu_mahasiswa' => 'images/kartumhs.png',
+                    'tahun_masuk' => $tahunMasuk,
+                ]);
+            }
+
+            return $mahasiswa->fresh();
+        });
+    }
+
+
     public function cekNim(Request $request)
     {
         try {
-            $data = Mahasiswa::with([
-                'programstudi.fakultas',
-                'user',
-                'user.identitas',
-                'user.penerima' => function ($q) use ($request) {
-                    $q->with(['bukuRekening']);
-                    if ($request->filled('sk_penerima_id')) {
-                        $q->where('sk_penerima_id', $request->sk_penerima_id);
-                    }
-                },
-                'user.bukuRekening' => function ($q) {
-                    $q->where('is_aktif', 1);
-                }
 
-            ])->where('nim', $request->nim)->first();
+            /*
+            |--------------------------------------------------------------------------
+            | 1. VALIDASI INPUT
+            |--------------------------------------------------------------------------
+            */
 
-            if ($data) {
-                return response()->json([
-                    'data' => new MahasiswaResource($data),
-                    'status' => true,
-                    'message' => 'ditemukan untuk ' . $data->user->email . ' atas nama ' . $data->user->name,
-                ], 200);
-            } else {
+            $nim = trim($request->input('nim', ''));
+
+            if (empty($nim)) {
                 return response()->json([
                     'data' => null,
                     'status' => false,
-                    'message' => 'Nim tidak ditemukan'
+                    'message' => 'NIM tidak boleh kosong'
                 ], 200);
             }
-        } catch (\Exception $e) {
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | 2. CEK DATA MAHASISWA DI IOSS
+            |--------------------------------------------------------------------------
+            */
+
+            $mahasiswa = mahasiswaByNim($request, $nim)->first();
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | 3. JIKA TIDAK ADA, CARI DATA DI SIAKAD
+            |--------------------------------------------------------------------------
+            */
+
+            if (!$mahasiswa) {
+
+                $response = $this->sevima->get(
+                    '/siakadcloud/v1/mahasiswa',
+                    ['f-nim' => $nim]
+                );
+
+                // Ambil atribut mahasiswa dari respons SIAKAD
+                $attributes = $response['data']['data'][0]['attributes'] ?? [];
+
+                // Validasi hasil pencarian SIAKAD
+                if (
+                    empty($attributes['nim']) ||
+                    (string) $attributes['nim'] !== $nim
+                ) {
+                    return response()->json([
+                        'data' => null,
+                        'status' => false,
+                        'message' => 'NIM tidak ditemukan'
+                    ], 200);
+                }
+
+
+                /*
+                |--------------------------------------------------------------------------
+                | 4. SINKRONISASI DATA KE IOSS
+                |--------------------------------------------------------------------------
+                */
+
+                $this->sinkronMahasiswaScan($attributes);
+
+
+                /*
+                |--------------------------------------------------------------------------
+                | 5. AMBIL ULANG DATA MAHASISWA DARI IOSS
+                |--------------------------------------------------------------------------
+                */
+
+                $mahasiswa = mahasiswaByNim($request, $nim)->first();
+
+                if (!$mahasiswa) {
+                    throw new \RuntimeException(
+                        'Data mahasiswa gagal disinkronkan ke IOSS.'
+                    );
+                }
+            }
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | 6. RESPONSE MAHASISWA
+            |--------------------------------------------------------------------------
+            */
+
             return response()->json([
+                'data' => new MahasiswaResource($mahasiswa),
+                'status' => true,
+                'message' => 'Ditemukan untuk ' .
+                    ($mahasiswa->user?->email ?? '-') .
+                    ' atas nama ' .
+                    ($mahasiswa->user?->name ?? '-')
+            ], 200);
+
+
+        } catch (\Throwable $e) {
+
+            report($e);
+
+            return response()->json([
+                'data' => null,
                 'status' => false,
                 'message' => 'Terjadi kesalahan: ' . $e->getMessage()
             ], 500);
         }
     }
+
+
 }
